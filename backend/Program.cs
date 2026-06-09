@@ -1,6 +1,5 @@
 using System.Text.Json.Serialization;
 using TicTacToe.Backend.Data;
-using TicTacToe.Backend.Models;
 using TicTacToe.Backend.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -23,7 +22,7 @@ builder.Services.AddCors(options =>
 });
 
 builder.Services.AddSingleton<IGameRepository, InMemoryGameRepository>();
-builder.Services.AddSingleton<Scoreboard>();
+builder.Services.AddSingleton<IScoreboardStore, ScoreboardStore>();
 builder.Services.AddSingleton<IGameService, GameService>();
 
 var app = builder.Build();

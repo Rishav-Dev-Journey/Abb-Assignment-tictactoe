@@ -49,6 +49,74 @@ public sealed class GameServiceTests
     Assert.Single(game.MoveHistory);
   }
 
+  // Turn switching
+  [Fact]
+  public void TurnSwitching_AlternatesAfterEachValidMove()
+  {
+    var game = _service.CreateGame(GameMode.TwoPlayer);
+    Assert.Equal("X", game.CurrentPlayer);
+
+    _service.ApplyMove(game, 0, 0);
+    Assert.Equal("O", game.CurrentPlayer);
+
+    _service.ApplyMove(game, 1, 1);
+    Assert.Equal("X", game.CurrentPlayer);
+  }
+
+  // Row win
+  [Theory]
+  [InlineData(0, 0, 0, 1, 0, 2)]
+  [InlineData(1, 0, 1, 1, 1, 2)]
+  [InlineData(2, 0, 2, 1, 2, 2)]
+  public void CheckWin_DetectsRowWin(int r1, int c1, int r2, int c2, int r3, int c3)
+  {
+    var board = Enumerable.Repeat<string?>(null, 9).ToList();
+    board[r1 * 3 + c1] = "X";
+    board[r2 * 3 + c2] = "X";
+    board[r3 * 3 + c3] = "X";
+
+    var result = _service.CheckWin(board, r3, c3, "X");
+
+    Assert.True(result.IsWin);
+    Assert.NotEmpty(result.WinningCells);
+  }
+
+  // Column win
+  [Theory]
+  [InlineData(0, 0, 1, 0, 2, 0)]
+  [InlineData(0, 1, 1, 1, 2, 1)]
+  [InlineData(0, 2, 1, 2, 2, 2)]
+  public void CheckWin_DetectsColumnWin(int r1, int c1, int r2, int c2, int r3, int c3)
+  {
+    var board = Enumerable.Repeat<string?>(null, 9).ToList();
+    board[r1 * 3 + c1] = "X";
+    board[r2 * 3 + c2] = "X";
+    board[r3 * 3 + c3] = "X";
+
+    var result = _service.CheckWin(board, r3, c3, "X");
+
+    Assert.True(result.IsWin);
+    Assert.NotEmpty(result.WinningCells);
+  }
+
+  // Diagonal win
+  [Theory]
+  [InlineData(0, 0, 1, 1, 2, 2)]
+  [InlineData(0, 2, 1, 1, 2, 0)]
+  public void CheckWin_DetectsDiagonalWin(int r1, int c1, int r2, int c2, int r3, int c3)
+  {
+    var board = Enumerable.Repeat<string?>(null, 9).ToList();
+    board[r1 * 3 + c1] = "X";
+    board[r2 * 3 + c2] = "X";
+    board[r3 * 3 + c3] = "X";
+
+    var result = _service.CheckWin(board, r3, c3, "X");
+
+    Assert.True(result.IsWin);
+    Assert.NotEmpty(result.WinningCells);
+  }
+
+  // Kept from original (covers all win lines together)
   [Theory]
   [InlineData(0, 0, 0, 1, 0, 2)]
   [InlineData(0, 0, 1, 0, 2, 0)]
@@ -72,6 +140,7 @@ public sealed class GameServiceTests
     Assert.NotEmpty(result.WinningCells);
   }
 
+  // Draw
   [Fact]
   public void CheckDraw_ReturnsTrueWhenBoardIsFull()
   {
@@ -85,6 +154,51 @@ public sealed class GameServiceTests
     Assert.True(_service.CheckDraw(board));
   }
 
+  [Fact]
+  public void ApplyMove_SetsDrawStatusWhenBoardFull()
+  {
+    var game = _service.CreateGame(GameMode.TwoPlayer);
+    // X O X / O O X / X X O — no winner, full board
+    int[,] moves = { { 0, 0 }, { 0, 1 }, { 0, 2 }, { 1, 1 }, { 1, 0 }, { 2, 0 }, { 2, 1 }, { 2, 2 }, { 1, 2 } };
+    for (var i = 0; i < 9; i++)
+    {
+      _service.ApplyMove(game, moves[i, 0], moves[i, 1]);
+    }
+
+    Assert.Equal(GameStatus.Draw, game.Status);
+    Assert.Null(game.Winner);
+  }
+
+  // Reset game
+  [Fact]
+  public void ResetGame_ClearsBoardAndHistory()
+  {
+    var game = _service.CreateGame(GameMode.TwoPlayer);
+    _service.ApplyMove(game, 0, 0);
+    _service.ApplyMove(game, 1, 1);
+
+    _service.ResetGame(game);
+
+    Assert.All(game.BoardState, cell => Assert.Null(cell));
+    Assert.Empty(game.MoveHistory);
+    Assert.Equal("X", game.CurrentPlayer);
+    Assert.Equal(GameStatus.InProgress, game.Status);
+    Assert.Null(game.Winner);
+    Assert.Empty(game.WinningCells);
+  }
+
+  // Move after game completion
+  [Fact]
+  public void ValidateMove_RejectedAfterGameCompletion()
+  {
+    var game = _service.CreateGame(GameMode.TwoPlayer);
+    game.Status = GameStatus.Won;
+    game.Winner = "X";
+
+    Assert.False(_service.ValidateMove(game, "O", 1, 1));
+  }
+
+  // Computer move selection
   [Fact]
   public void GetComputerMove_PrefersWinningMove()
   {
@@ -154,6 +268,7 @@ public sealed class GameServiceTests
     Assert.Contains(move, new[] { (2, 0), (2, 2) });
   }
 
+  // Undo two-player mode
   [Fact]
   public void UndoTwoPlayerMode_RemovesLastMoveOnly()
   {
@@ -171,6 +286,7 @@ public sealed class GameServiceTests
     Assert.Equal(GameStatus.InProgress, game.Status);
   }
 
+  // Undo computer mode
   [Fact]
   public void UndoComputerMode_RemovesLastTwoMoves()
   {
@@ -195,5 +311,37 @@ public sealed class GameServiceTests
 
     Assert.False(_service.UndoTwoPlayerMode(game));
     Assert.False(_service.UndoComputerMode(game));
+  }
+
+  // Scoreboard update
+  [Fact]
+  public void ScoreboardStore_RecordsWinAndDraw()
+  {
+    var store = new ScoreboardStore();
+
+    store.RecordWin("X");
+    store.RecordWin("X");
+    store.RecordWin("O");
+    store.RecordDraw();
+
+    var board = store.Get();
+    Assert.Equal(2, board.XWins);
+    Assert.Equal(1, board.OWins);
+    Assert.Equal(1, board.Draws);
+  }
+
+  [Fact]
+  public void ScoreboardStore_Reset_ClearsAllCounts()
+  {
+    var store = new ScoreboardStore();
+    store.RecordWin("X");
+    store.RecordDraw();
+
+    store.Reset();
+    var board = store.Get();
+
+    Assert.Equal(0, board.XWins);
+    Assert.Equal(0, board.OWins);
+    Assert.Equal(0, board.Draws);
   }
 }

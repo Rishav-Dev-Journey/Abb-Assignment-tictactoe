@@ -11,9 +11,9 @@ public sealed class GamesController : ControllerBase
 {
   private readonly IGameRepository _gameRepository;
   private readonly IGameService _gameService;
-  private readonly Scoreboard _scoreboard;
+  private readonly IScoreboardStore _scoreboard;
 
-  public GamesController(IGameRepository gameRepository, IGameService gameService, Scoreboard scoreboard)
+  public GamesController(IGameRepository gameRepository, IGameService gameService, IScoreboardStore scoreboard)
   {
     _gameRepository = gameRepository;
     _gameService = gameService;
@@ -107,20 +107,13 @@ public sealed class GamesController : ControllerBase
       return;
     }
 
-    lock (_scoreboard)
+    if (game.Status == GameStatus.Won && game.Winner != null)
     {
-      switch (game.Status)
-      {
-        case GameStatus.Won when game.Winner == "X":
-          _scoreboard.XWins++;
-          break;
-        case GameStatus.Won when game.Winner == "O":
-          _scoreboard.OWins++;
-          break;
-        case GameStatus.Draw:
-          _scoreboard.Draws++;
-          break;
-      }
+      _scoreboard.RecordWin(game.Winner);
+    }
+    else if (game.Status == GameStatus.Draw)
+    {
+      _scoreboard.RecordDraw();
     }
   }
 }

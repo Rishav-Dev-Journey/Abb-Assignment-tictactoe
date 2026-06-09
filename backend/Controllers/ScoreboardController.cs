@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using TicTacToe.Backend.Models;
+using TicTacToe.Backend.Services;
 
 namespace TicTacToe.Backend.Controllers;
 
@@ -7,9 +8,9 @@ namespace TicTacToe.Backend.Controllers;
 [Route("api/scoreboard")]
 public sealed class ScoreboardController : ControllerBase
 {
-  private readonly Scoreboard _scoreboard;
+  private readonly IScoreboardStore _scoreboard;
 
-  public ScoreboardController(Scoreboard scoreboard)
+  public ScoreboardController(IScoreboardStore scoreboard)
   {
     _scoreboard = scoreboard;
   }
@@ -17,19 +18,13 @@ public sealed class ScoreboardController : ControllerBase
   [HttpGet]
   public ActionResult<Scoreboard> GetScoreboard()
   {
-    return Ok(_scoreboard);
+    return Ok(_scoreboard.Get());
   }
 
   [HttpPost("reset")]
   public ActionResult<Scoreboard> Reset()
   {
-    lock (_scoreboard)
-    {
-      _scoreboard.XWins = 0;
-      _scoreboard.OWins = 0;
-      _scoreboard.Draws = 0;
-    }
-
-    return Ok(_scoreboard);
+    _scoreboard.Reset();
+    return Ok(_scoreboard.Get());
   }
 }
