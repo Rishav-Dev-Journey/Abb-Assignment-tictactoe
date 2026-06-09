@@ -1,0 +1,25 @@
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/*.tsbuildinfo
+frontend/vite.config.js
+frontend/vite.config.d.ts
+backend/bin/
+backend/obj/
+backend.Tests/bin/
+backend.Tests/obj/
+.DS_Store
+*.user
+*.suo
+# .NET
+backend/bin/
+backend/obj/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# OS and editor
+.DS_Store
+.vscode/
